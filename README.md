@@ -2,9 +2,9 @@
 
 A Xpectrum Workflow that reads four student documents, extracts the facts from each with a citation, checks them against a set of published requirements, and returns one decision: ready, needs a human, or incomplete.
 
-Built for the Klymb x Xpectrum Workflow Hackathon, Track 02.
+Built for the Klymb x Xpectrum Workflow Hackathon, Track 03: Application Readiness Desk.
 
-Published workflow: [https://cloud.xpectrum.dev/import/VLSlkbv1EJv8fGdsqSxjXg]
+Published workflow: https://cloud.xpectrum.dev/import/VLSlkbv1EJv8fGdsqSxjXg
 
 ---
 
