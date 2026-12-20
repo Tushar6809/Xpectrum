@@ -32,7 +32,7 @@ on Form submission
 
 | Node | Type | What it does |
 | --- | --- | --- |
-| on Form submission | Form trigger | Takes the applicant fields and four document uploads. Fans out to four identical chains. |
+| on Form submission | Form trigger | Takes the applicant fields and four document uploads, then hands them to the four extraction stages in turn. |
 | File to Text | Platform node | Pulls the raw text out of one uploaded document. |
 | Extract Structured Data | LLM node | Reads that text and returns eight named fields as JSON. Anything not present comes back null. |
 | Format Extraction Record | Custom function | Parses the model JSON, attaches a citation with line and character offset to every field, marks the record success or failed. |
@@ -79,14 +79,14 @@ The routing order is deliberate. A conflict outranks a missing document, because
 
 | Packet | What is in it | Expected | Actual |
 | --- | --- | --- | --- |
-| Clean | Four clean documents, form says 2027, no category claimed | ready | PENDING |
-| Missing document | Three clean documents, ID slot empty | incomplete, R3 missing | PENDING |
-| Contradiction | Application form says 2028, transcript says 2027, form claims 2027 | pending_review, one conflict flag on graduation year with both citations | PENDING |
-| Unreadable | Image-only scan in the transcript slot, no text layer | incomplete, R2 and R6 not_extracted | PENDING |
+| Clean | Four clean documents, form says 2027, no category claimed | ready, every requirement met | **ready.** "Application ready for processing." R1, R2, R3, R4 and R6 met, R5 not applicable. missingItems and riskFlags both empty. Four evidence records, every one a successful extraction, each field carrying its file, line and character position. 4.9 s, 1500 tokens. |
+| Contradiction | Application form says 2027, transcript says 2028 | pending_review with the conflict flagged | **pending_review.** "Awaiting human review decision due to conflict or unclear requirement." Two conflict flags, both on graduation year: form 2027 against transcript 2028, and application form 2027 against the same transcript 2028, each with both excerpts. Requirements themselves all met. 4.7 s, 1470 tokens. |
+| Unreadable | Image-only scan in the transcript slot, no text layer | incomplete, transcript requirements not extracted | **incomplete.** "Application incomplete due to unreadable or unextracted document(s)." R2 and R6 both not_extracted, zero evidence, with two follow-up questions asking for a readable transcript showing marks. The transcript record is marked failed while the other three succeed. 4.3 s, 1384 tokens. |
+| Missing document | Three clean documents, one slot empty | incomplete, that requirement missing | **Not exercisable in this build.** All four upload slots are required, so an empty slot does not start a run at all: no request, no error, the Run button does nothing. See the limitation below. |
 
 ## Design decisions
 
-**Four parallel chains, not one loop.** A loop over four documents makes the run as slow as the slowest document and makes one bad file poison the batch. Four chains means a slow scan does not hold up the others, and a failed extraction stays inside its own record. The failure is visible in the evidence rather than fatal to the run.
+**Four parallel chains, not one loop.** A loop over four documents makes the run as slow as the slowest document and lets one bad file poison the batch. Four chains means a slow scan does not hold up the others, and a failed extraction stays inside its own record. The failure shows up in the evidence rather than killing the run. It also lets Consolidate Evidence gather the four records as one branch set instead of a sequence of returns.
 
 **Null rather than infer.** The extraction prompt is told to return null for any field it cannot find in the text, and never to guess. A guessed field is worse than a missing one: it turns "we do not know" into "we checked and it is fine", which is exactly the failure this workflow exists to prevent.
 
@@ -109,7 +109,8 @@ The routing order is deliberate. A conflict outranks a missing document, because
 
 ## Known limitations
 
-- The marks threshold of 75 percent is hardcoded as a constant. A real deployment would take it as a form field or a configuration value.
+- **The missing-document case cannot be demonstrated.** Every upload slot is marked required on the trigger. Leaving one empty means no run is created, so a packet with a missing document is stopped at the form rather than handled by the workflow. The routing logic supports it, and the follow-up questions for a missing requirement are implemented, but the form never lets that state through. The reason the slots are required is practical: an empty slot reaches File to Text as a null and kills the run before any logic sees it. Making one optional without handling the null in the file reader would trade a blocked demo for a crash. The honest fix is a guard in the file reader, which is not in this build.
+- The marks threshold of 75 percent is a constant in the requirements logic rather than a form field.
 - The requirement set is fixed at six. Adding a document type means adding a chain, not a setting.
-- The R1 label says degree_certificate but the check is the programme match. It is a naming debt, not a behaviour difference.
-- Extraction quality depends entirely on the uploaded document having a text layer. A pure image scan is detected as not_extracted and sent back for a readable copy rather than guessed at.
+- The R1 label says degree_certificate but the check is the programme match. Naming debt, not a behaviour difference.
+- Extraction depends on the uploaded document having a text layer. A pure image scan is detected and sent back for a readable copy rather than guessed at.
