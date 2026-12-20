@@ -4,7 +4,7 @@ A Xpectrum Workflow that reads four student documents, extracts the facts from e
 
 Built for the Klymb x Xpectrum Workflow Hackathon, Track 02.
 
-Published workflow: [ADD YOUR WORKFLOW LINK]
+Published workflow: [https://cloud.xpectrum.dev/import/VLSlkbv1EJv8fGdsqSxjXg]
 
 ---
 
